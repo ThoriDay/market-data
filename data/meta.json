@@ -1,7 +1,8 @@
 {
- "run_ist": "2026-12-23T12:04:28+05:30",
+ "run_ist": "2026-12-23T12:39:03+05:30",
  "symbols": 177,
  "failures": [
+  "NIFTY_MEDIA (^CNXMEDIA): no daily data",
   "HPCL (HPCL.NS): no daily data",
   "TATAMOTORS (TATAMOTORS.NS): no daily data",
   "LTIM (LTIM.NS): no daily data",
