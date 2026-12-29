@@ -33,7 +33,7 @@ def odds(dist, adr):
 
 def nifty():
     # GIFT is a futures price: take off the futures premium (against the last trade, not the auction close)
-    fut = [f for f in O["futures"] if f["expiry"] > today] if O else []
+    fut = sorted(O["futures"], key=lambda f: abs(f["close"] - (a.gift or 0))) if O else []  # near an expiry, GIFT may follow either month
     basis = round(fut[0]["close"] - N["last_trade"], 1) if fut else 0
     op = a.gift - basis if a.gift else N["official_close"]
     gap = (op / N["official_close"] - 1) * 100

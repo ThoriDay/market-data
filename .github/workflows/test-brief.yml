@@ -4,6 +4,7 @@ on:
   push:
     branches: [fresh-brief-pack]
     paths: ["*.py", "ref/**", ".github/workflows/test-brief.yml"]
+  workflow_dispatch: {}
 permissions:
   contents: read
 jobs:
@@ -17,6 +18,4 @@ jobs:
           python-version: "3.12"
       - run: pip install -q requests
       - run: time python build_brief.py || true
-        env:
-          BRIEF_NOW: "2026-12-29T07:02"
       - run: echo "BRIEFJSON $(gzip -9c data/brief.json | base64 -w0)"
