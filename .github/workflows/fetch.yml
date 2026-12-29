@@ -42,6 +42,9 @@ jobs:
       - name: Download candles
         run: python fetch_data.py
 
+      - name: Build the morning brief's numbers
+        run: python build_brief.py || echo "::warning::brief.json has gaps, see its problems list"
+
       - name: Save to the repository
         run: |
           git config user.name "market-data-bot"

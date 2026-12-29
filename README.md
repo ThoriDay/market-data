@@ -1,1 +1,8 @@
 # market-data
+
+Candles and morning-brief numbers for Rohit's trading brief. GitHub Actions refreshes them on weekdays (about 07:00 IST and several times after).
+
+- `fetch_data.py` saves Yahoo candles in `data/`. Yahoo empties the previous session's daily bar overnight, so missing days are put back from the last saved copy or from 5-minute candles (`rebuilt_days` in `data/summary.csv`).
+- `build_brief.py` writes `data/brief.json` from NSE's own daily files, Upstox candles and Yahoo world prices. Anything whose date is not the previous session is dropped and listed under `problems`.
+- `brief_calc.py` turns that file into the numbers the brief prints and checks each stock pick: `python3 brief_calc.py data/brief.json --gift 25394 --balance 14124 --pick SBIN:SHORT`. It refuses a file that is not for today.
+- `ref/` holds the sector of each liquid stock (from dopawire/nse-relative-strength, MIT licence) and Nifty's daily history since 2017 for the "similar days" line.
