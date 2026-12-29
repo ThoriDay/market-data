@@ -16,6 +16,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -q requests
+      - run: pip install -q yfinance pandas requests
+      - run: python fetch_data.py && tail -n 2 data/daily/NIFTY50.csv data/daily/SBIN.csv data/daily/HINDPETRO.csv data/daily/TMPV.csv data/daily/LTM.csv && python -c "import pandas as pd;s=pd.read_csv('data/summary.csv');print('SUMMARY',len(s));print(s.rebuilt_days.value_counts(dropna=False).to_string())"
       - run: time python build_brief.py || true
       - run: echo "BRIEFJSON $(gzip -9c data/brief.json | base64 -w0)"
