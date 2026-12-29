@@ -17,6 +17,8 @@ today = a.today or str(now.date())
 if B["for_day"] != today:
     print(f"STALE: this file is for {B['for_day']}, today is {today}. Do not use it as today's data."); raise SystemExit(2)
 print(f"FRESH: built {B['built_ist']} for {B['for_day']}, previous session {B['prev_session']}")
+if not B.get("nifty"):
+    print("BUT NIFTY IS MISSING: rebuild yesterday from data/intraday/NIFTY50.csv (5-minute candles) before writing any level")
 print("Not read:", "; ".join(B["problems"]) or "nothing missing")
 risk = a.balance / 100
 N, O, ST = B.get("nifty"), B.get("options"), B.get("stocks") or {}

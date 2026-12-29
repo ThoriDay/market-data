@@ -228,8 +228,33 @@ def candles(key, unit, a, b):
 NK, VK = "NSE_INDEX%7CNifty%2050", "NSE_INDEX%7CIndia%20VIX"
 
 
+def nse_day(name, d):
+    """One index's official candle for the day, from NSE's own closing file. None if it isn't out."""
+    r = get(f"{A}/content/indices/ind_close_all_{d:%d%m%Y}.csv")
+    for x in rows(r.text if r else ""):
+        if x["Index Name"] == name and x["Index Date"] == f"{d:%d-%m-%Y}":
+            v = [num(x[k + " Index Value"]) for k in ("Open", "High", "Low", "Closing")]
+            return None if None in v else [f"{d}T00:00", *v]
+
+
+def five_min_backup(d):
+    """The day's 5-minute candles when Upstox's history doesn't hold them yet: its same-day feed, then our own saved copy."""
+    try:
+        q = sorted(get(f"https://api.upstox.com/v3/historical-candle/intraday/{NK}/minutes/5").json()["data"]["candles"])
+    except Exception:
+        q = []
+    q = [c for c in q if c[0][:10] == str(d) and "09:15" <= c[0][11:16] <= "15:25"]
+    if len(q) < 70 and os.path.exists("data/intraday/NIFTY50.csv"):
+        with open("data/intraday/NIFTY50.csv") as f:
+            q = [[r[0], *map(float, r[1:5])] for r in csv.reader(f) if r[0][:10] == str(d) and "09:15" <= r[0][11:16] <= "15:25"]
+    return [(c[0][11:16], *c[1:5]) for c in q]
+
+
 def nifty(d, hist):
     day = [c for c in candles(NK, "days/1", d - timedelta(120), d) if c[0][:10] <= str(d)]
+    if day[-1][0][:10] != str(d):      # Upstox adds the day late: use NSE's closing file
+        x = nse_day("Nifty 50", d)
+        day += [x] if x else []
     if day[-1][0][:10] != str(d):
         raise ValueError(f"daily candles end {day[-1][0][:10]}")
     b = {}
@@ -237,6 +262,10 @@ def nifty(d, hist):
         t = c[0][11:16]
         if "09:15" <= t <= "15:25":
             b.setdefault(c[0][:10], []).append((t, *c[1:5]))
+    if len(b.get(str(d), [])) < 70:
+        q = five_min_backup(d)
+        if q:
+            b[str(d)] = q
     if max(b) != str(d) or len(b[str(d)]) < 70:
         raise ValueError(f"5-minute candles end {max(b)}")
     ds = sorted(b)
@@ -278,6 +307,9 @@ def nifty(d, hist):
                               ends_above_945=round(100 * mean(x[2] for x in v)), ends_below_945=round(100 * mean(x[3] for x in v)),
                               range_vs_avg=round(median(x[4] for x in v), 2), up_from_open=round(100 * mean(x[5] for x in v))) for k, v in sim.items() if len(v) >= 30}
     v = [c for c in candles(VK, "days/1", d - timedelta(50), d)]
+    if v[-1][0][:10] != str(d):
+        x = nse_day("India VIX", d)
+        v += [x] if x else []
     if v[-1][0][:10] != str(d):
         problems.append(f"VIX: candles end {v[-1][0][:10]}")
     else:
@@ -367,7 +399,13 @@ def main():
                 ses.append((d, x))
         ses.reverse()
     fo = section("F&O file", fo_file, prev)
-    names = {x["TckrSymb"] for x in fo if x["FinInstrmTp"] == "STF"} if fo else set()
+    ref = fo                           # which stocks have futures: the day before's file will do if today's is late
+    if not ref:
+        try:
+            ref = fo_file(step(prev, -1, hol))
+        except Exception:
+            ref = []
+    names = {x["TckrSymb"] for x in ref if x["FinInstrmTp"] == "STF"}
     st = section("Stock table", stocks, ses, names, sect) if ses else None
     out["nifty"] = section("Nifty", nifty, prev, hist)
     out["indices"] = section("Sector indices", indices, prev, ses[-6][0] if len(ses) > 6 else prev)
