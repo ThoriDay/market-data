@@ -40,7 +40,7 @@ def nifty():
     op = a.gift - basis if a.gift else N["official_close"]
     gap = (op / N["official_close"] - 1) * 100
     print(f"\nNIFTY {N['date']}: official close {N['official_close']} ({N['chg']:+}%), last trade {N['last_trade']}, traded {N['traded_low']}-{N['traded_high']}, closed {N['close_loc']}% up its range, 5 days {N['chg5']:+}%")
-    print(f"Expected open {op:.0f} ({gap:+.2f}%)" + ("" if a.gift else "  <- GIFT not given: flat open assumed, say so"), f"| {fut[0]['expiry']} futures premium {basis:+} removed; good to about 30 pts" if a.gift and fut else "")
+    print(f"Expected open {op:.0f} ({gap:+.2f}%)" + ("" if a.gift else "  <- GIFT not given: flat open assumed, say so"), f"| {fut[0]['expiry']} futures premium {basis:+} removed; good to about 40 pts" if a.gift and fut else "")
     print(f"Trend: 20-day avg {N['sma20']} ({'rising' if N['sma20'] > N['sma20_5ago'] else 'falling'}), 50-day {N['sma50']}; last trade is {'above' if N['last_trade'] > N['sma20'] else 'below'} the 20-day")
     print(f"Size: 10-day range {N['adr10']} pts high to low | 9:15-9:45 range usually {N['or45_avg']} ({N['or45_min']}-{N['or45_max']}) | 5-min candle {N['atr5']} pts | yesterday's average price {N['vwap_time']}")
     v = N.get("vix")
