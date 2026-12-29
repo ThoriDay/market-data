@@ -46,11 +46,11 @@ NESTLEIND JSWSTEEL GRASIM HINDALCO WIPRO TECHM CIPLA DRREDDY EICHERMOT
 HEROMOTOCO BAJAJ-AUTO BRITANNIA APOLLOHOSP TATACONSUM SBILIFE HDFCLIFE
 INDUSINDBK SHRIRAMFIN BEL TRENT ETERNAL JIOFIN BANKBARODA PNB CANBK
 UNIONBANK IDFCFIRSTB FEDERALBNK AUBANK BANDHANBNK HAL BHEL IRFC RECLTD
-PFC TATAPOWER ADANIGREEN ADANIPOWER GAIL IOC BPCL HPCL VEDL NMDC SAIL
+PFC TATAPOWER ADANIGREEN ADANIPOWER GAIL IOC BPCL HINDPETRO VEDL NMDC SAIL
 JINDALSTEL HINDZINC DLF GODREJPROP LODHA OBEROIRLTY DIVISLAB LUPIN
 AUROPHARMA ZYDUSLIFE TORNTPHARM MANKIND ALKEM BIOCON MAXHEALTH DMART
 GODREJCP DABUR MARICO COLPAL VBL UNITDSPR TVSMOTOR ASHOKLEY BOSCHLTD
-MOTHERSON BHARATFORG TATAMOTORS LTIM PERSISTENT COFORGE MPHASIS OFSS
+MOTHERSON BHARATFORG TMPV LTM PERSISTENT COFORGE MPHASIS OFSS
 KPITTECH TATAELXSI POLYCAB HAVELLS DIXON SIEMENS ABB CGPOWER CUMMINSIND
 PIDILITIND BERGEPAINT SRF PIIND UPL CHOLAFIN MUTHOOTFIN MANAPPURAM
 BAJAJHLDNG LICI LICHSGFIN PAYTM POLICYBZR NYKAA IRCTC INDIGO INDHOTEL
@@ -73,6 +73,35 @@ def flatten(df):
     return df[[c for c in ["Open", "High", "Low", "Close", "Volume"] if c in df.columns]]
 
 
+def fill_gaps(name, daily, intra):
+    """Yahoo empties the previous session's daily bar overnight. Put it back from the copy saved
+    the evening before, or, failing that, from the 5-minute candles (last trade as the close)."""
+    if name in GLOBAL:
+        return daily, ""
+    have, add, how = set(daily.index), [], []
+    path = f"{OUT}/daily/{name}.csv"
+    if os.path.exists(path):
+        old = pd.read_csv(path, parse_dates=["Date"]).set_index("Date")
+        old.index = old.index.date
+        ref = [d for d in old.index if d in have]
+        # skip the saved copy if prices were re-based since (split or bonus)
+        if ref and abs(old.loc[ref[-1], "Close"] / daily.loc[ref[-1], "Close"] - 1) < 0.01:
+            miss = [d for d in old.index if d not in have and d > min(have)]
+            if miss:
+                add.append(old.loc[miss])
+                have |= set(miss)
+                how += [f"{d} saved" for d in miss]
+    if not intra.empty:
+        for d, g in intra.groupby(intra.index.date):
+            if d not in have and d < datetime.now(IST).date() and len(g) >= 60:
+                add.append(pd.DataFrame({"Open": g["Open"].iloc[0], "High": g["High"].max(), "Low": g["Low"].min(),
+                                         "Close": g["Close"].iloc[-1], "Volume": g["Volume"].sum()}, index=[d]))
+                how.append(f"{d} from 5-min")
+    if add:
+        daily = pd.concat([daily, *add]).sort_index()
+    return daily, "; ".join(how)
+
+
 def fetch(name, ticker, failures):
     row = {"name": name, "ticker": ticker}
     try:
@@ -82,6 +111,13 @@ def fetch(name, ticker, failures):
         if daily.empty:
             raise ValueError("no daily data")
         daily.index = pd.to_datetime(daily.index).date
+
+        intra = yf.download(ticker, period="5d", interval="5m",
+                            progress=False, auto_adjust=False, threads=False)
+        intra = flatten(intra).dropna(subset=["Close"])
+        if not intra.empty:
+            intra = ist_index(intra)
+        daily, row["rebuilt_days"] = fill_gaps(name, daily, intra)
         daily.round(2).to_csv(f"{OUT}/daily/{name}.csv", index_label="Date")
 
         closes = daily["Close"]
@@ -107,11 +143,7 @@ def fetch(name, ticker, failures):
         if row["sma20"] and row["sma20_5d_ago"]:
             row["sma20_rising"] = row["sma20"] > row["sma20_5d_ago"]
 
-        intra = yf.download(ticker, period="5d", interval="5m",
-                            progress=False, auto_adjust=False, threads=False)
-        intra = flatten(intra).dropna(subset=["Close"])
         if not intra.empty:
-            intra = ist_index(intra)
             intra.round(2).to_csv(f"{OUT}/intraday/{name}.csv", index_label="Datetime_IST")
             last_day = intra[intra.index.date == intra.index[-1].date()]
             vol = last_day["Volume"].fillna(0)
