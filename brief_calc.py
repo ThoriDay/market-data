@@ -32,12 +32,13 @@ def odds(dist, adr):
 
 
 def nifty():
-    # GIFT is a futures price: take off the futures premium to get the expected Nifty open
-    basis = O["future"]["basis"] if O else 0
+    # GIFT is a futures price: take off the futures premium (against the last trade, not the auction close)
+    fut = [f for f in O["futures"] if f["expiry"] > today] if O else []
+    basis = round(fut[0]["close"] - N["last_trade"], 1) if fut else 0
     op = a.gift - basis if a.gift else N["official_close"]
     gap = (op / N["official_close"] - 1) * 100
     print(f"\nNIFTY {N['date']}: official close {N['official_close']} ({N['chg']:+}%), last trade {N['last_trade']}, traded {N['traded_low']}-{N['traded_high']}, closed {N['close_loc']}% up its range, 5 days {N['chg5']:+}%")
-    print(f"Expected open {op:.0f} ({gap:+.2f}%)" + ("" if a.gift else "  <- GIFT not given: flat open assumed, say so"), f"| futures premium {basis:+} removed" if a.gift and O else "")
+    print(f"Expected open {op:.0f} ({gap:+.2f}%)" + ("" if a.gift else "  <- GIFT not given: flat open assumed, say so"), f"| {fut[0]['expiry']} futures premium {basis:+} removed; good to about 30 pts" if a.gift and fut else "")
     print(f"Trend: 20-day avg {N['sma20']} ({'rising' if N['sma20'] > N['sma20_5ago'] else 'falling'}), 50-day {N['sma50']}; last trade is {'above' if N['last_trade'] > N['sma20'] else 'below'} the 20-day")
     print(f"Size: 10-day range {N['adr10']} pts high to low | 9:15-9:45 range usually {N['or45_avg']} ({N['or45_min']}-{N['or45_max']}) | 5-min candle {N['atr5']} pts | yesterday's average price {N['vwap_time']}")
     v = N.get("vix")
@@ -81,13 +82,18 @@ def option_block(op):
         print("EXPIRY DAY: no real option buys (expiry trades averaged about zero or worse in both setups)")
     elif c["expiry"] == B["next_session"]:
         print("Day before expiry: premium stop must be at least 10-15 points")
-    for side, i, strike in (("CALL", 0, int((op - 100) // 50) * 50), ("PUT", 1, -int(-(op + 100) // 50) * 50)):
-        pr = t["prices"].get(str(strike))
-        if not pr:
-            print(f"{side}: {strike} price not read"); continue
-        cost = pr[i] * t["lot"]
-        lo, hi = 0.155 * N["adr10"] * .65 * t["lot"], 0.21 * N["adr10"] * .65 * t["lot"]
-        print(f"{side}: {t['expiry']} {strike}, closed at {pr[i]} (yesterday's price, not today's), one lot of {t['lot']} = Rs {cost:,.0f}{'' if cost <= a.balance else '  DOES NOT FIT THE BALANCE'}; usual stop costs Rs {lo:,.0f}-{hi:,.0f} = {100 * lo / a.balance:.0f}-{100 * hi / a.balance:.0f}% of the balance")
+    base = round(op / 50) * 50
+    for side, i, sg in (("CALL", 0, -1), ("PUT", 1, 1)):
+        for itm in (100, 50, 0):
+            strike = base + sg * itm
+            pr = t["prices"].get(str(strike))
+            if pr and pr[i] and pr[i] * t["lot"] <= 0.95 * a.balance:
+                break
+        else:
+            print(f"{side}: no strike from 100 in the money to at the money fits Rs {a.balance:,.0f}: watch only"); continue
+        d = {100: .68, 50: .6, 0: .52}[itm] * t["lot"] * N["adr10"]
+        print(f"{side}: {t['expiry']} {strike} ({f'{itm} in the money' if itm else 'at the money'}), closed at {pr[i]} yesterday (not today's price), one lot of {t['lot']} = Rs {pr[i] * t['lot']:,.0f}; "
+              f"a normal stop loses about Rs {.155 * d:,.0f}-{.21 * d:,.0f} = {15.5 * d / a.balance:.0f}-{21 * d / a.balance:.0f}% of the balance")
 
 
 def gate(s, side):
@@ -101,7 +107,7 @@ def gate(s, side):
     if s in (B.get("fo_entering") or []): bad.append("about to enter F&O")
     if x["split"]: bad.append(f"split or bonus on {x['split']}: averages unreliable")
     if x.get("remark"): bad.append(f"surveillance: {x['remark']}")
-    if abs(x["chg"]) >= 8: bad.append(f"moved {x['chg']}% yesterday")
+    if abs(x["chg"]) >= 6: bad.append(f"moved {x['chg']}% yesterday")
     if x["move10"] < 2: bad.append(f"moves only {x['move10']}% a day")
     if sec and sd * sec["chg"] < 0: bad.append(f"sector went the other way yesterday ({sec['sector']} {sec['chg']:+}%)")
     if sd * x["chg"] < 0: bad.append(f"stock went the other way yesterday ({x['chg']:+}%)")
@@ -109,7 +115,8 @@ def gate(s, side):
     stop = x["last"] * .005 if side == "SHORT" else x["last"] * .01
     n = int(risk // stop)
     if n < 3: bad.append(f"only {n} shares fit the risk")
-    if not x["fo"]: warn.append(f"not in F&O: price limit {x.get('band', '?')}%, check it can be shorted")
+    if not x["fo"]:
+        (bad if sd < 0 else warn).append(f"not in F&O (price limit {x.get('band', '?')}%)")
     if (B.get("results") or {}).get(s) == "tomorrow": warn.append("results tomorrow")
     if not B.get("ban"): bad.append("ban list not read")
     if not B.get("results"): bad.append("results list not read")
@@ -124,6 +131,11 @@ if ST:
     print("SECTORS, median stock (1 day / 5 days / share up):", " · ".join(f"{z['sector']} {z['chg']:+}/{z['chg5']:+}/{z['up']}%" for z in B["sectors"]))
     print("INDICES:", " · ".join(f"{k} {z['chg']:+}%" for k, z in (B.get("indices") or {}).items()))
     print("Ban:", ", ".join(B.get("ban") or ["NOT READ"]), "| entering F&O:", ", ".join(B.get("fo_entering") or ["none"]), "| results today:", ", ".join(k for k, v in (B.get("results") or {}).items() if v == "today" and k in ST) or "none of the liquid names")
+    KEY = ("order", "contract", "acqui", "approv", "usfda", "stake", "result", "raising", "cyber", "penalty", "fire", "rating", "merger", "demerger", "buyback", "resign", "agreement", "award", "search", "default", "business update")
+    nw = [(s, t) for s, v in (B.get("news") or {}).items() if s in ST and ST[s]["fo"] for t in v[:1] if any(k in t.lower() for k in KEY)]
+    print(f"FILINGS since the last session ({len(nw)} F&O names; read before picking):")
+    for s, t in sorted(nw, key=lambda z: -ST[z[0]]["turnover_cr"])[:15]:
+        print(f"  {s} [{ST[s]['sector']}] {t[:190]}")
     print("Setup R:", B.get("setup_r") or "none")
 print("WORLD:", " · ".join(f"{k} {z['value']} ({z['chg']:+}%, {z['at']}{', ' + z['contract'] if k == 'Brent' else ''})" for k, z in (B.get("world") or {}).items()) or "not read")
 if ST and not a.pick:

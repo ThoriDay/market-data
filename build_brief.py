@@ -158,7 +158,7 @@ def options(fo, for_day):
     ix = [x for x in fo if x["TckrSymb"] == "NIFTY"]
     spot = num(next(x for x in ix if x["UndrlygPric"])["UndrlygPric"])
     fut = sorted((x["XpryDt"], num(x["ClsPric"])) for x in ix if x["FinInstrmTp"] == "IDF")
-    out = dict(spot_close=spot, future=dict(expiry=fut[0][0], close=fut[0][1], basis=round(fut[0][1] - spot, 1)), chains=[])
+    out = dict(spot_close=spot, futures=[dict(expiry=e, close=c) for e, c in fut[:2]], chains=[])
     exps = [e for e in sorted({x["XpryDt"] for x in ix if x["FinInstrmTp"] == "IDO"}) if e >= str(for_day)][:2]
     for e in exps:
         k = {}
@@ -334,7 +334,7 @@ def results(for_day):
 def news(d, for_day, keep):
     j = get(f"https://www.nseindia.com/api/corporate-announcements?index=equities&from_date={d:%d-%m-%Y}&to_date={for_day:%d-%m-%Y}").json()
     out = {}
-    skip = ("trading window", "newspaper", "loss of share", "certificate", "esop", "duplicate")
+    skip = ("trading window", "analyst", "investor meet", "allotment of", "postal ballot", "newspaper", "loss of share", "certificate", "esop", "duplicate")
     for x in j:
         s, t = x.get("symbol"), f"{x.get('desc', '')}: {x.get('attchmntText', '')}"
         if s in keep and not any(w in t.lower() for w in skip) and len(out.get(s, [])) < 3:
