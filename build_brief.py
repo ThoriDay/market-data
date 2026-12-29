@@ -8,6 +8,7 @@ import csv
 import io
 import json
 import os
+import re
 import sys
 import time
 import zipfile
@@ -157,8 +158,8 @@ def fo_file(d):
 def options(fo, for_day):
     ix = [x for x in fo if x["TckrSymb"] == "NIFTY"]
     spot = num(next(x for x in ix if x["UndrlygPric"])["UndrlygPric"])
-    fut = sorted((x["XpryDt"], num(x["ClsPric"])) for x in ix if x["FinInstrmTp"] == "IDF")
-    out = dict(spot_close=spot, futures=[dict(expiry=e, close=c) for e, c in fut[:2]], chains=[])
+    fut = sorted((x["XpryDt"], num(x["ClsPric"]), num(x["LastPric"]), num(x["SttlmPric"])) for x in ix if x["FinInstrmTp"] == "IDF" and x["XpryDt"] >= str(for_day))
+    out = dict(spot_close=spot, futures=[dict(expiry=e, close=c, last=l, settle=t) for e, c, l, t in fut[:2]], chains=[])
     exps = [e for e in sorted({x["XpryDt"] for x in ix if x["FinInstrmTp"] == "IDO"}) if e >= str(for_day)][:2]
     for e in exps:
         k = {}
@@ -417,10 +418,6 @@ def main():
     out["results"] = section("Results calendar", results, for_day)
     if st:
         out["sectors"] = sectors(st)
-        lots = get(f"{A}/content/fo/fo_mktlots.csv")
-        if lots and names:
-            listed = {r.split(",")[1].strip() for r in lots.text.splitlines()[1:] if r.count(",") > 3}
-            out["fo_entering"] = sorted(s for s in listed - names if s in ses[-1][1])
         bands = get(f"{A}/content/equities/sec_list.csv")
         if bands:
             for x in rows(bands.text):
@@ -428,6 +425,9 @@ def main():
                     st[x["Symbol"]]["band"] = x["Band"]
                     if x["Remarks"].strip('"- '):
                         st[x["Symbol"]]["remark"] = x["Remarks"].strip('"')
+            if names:      # NSE lifts the price limit when a stock joins F&O: no limit but no futures yet = joining now
+                fund = re.compile("BEES|ETF|GOLD|SILVER|LIQUID|NIFTY")
+                out["fo_entering"] = sorted(s for s, x in st.items() if x.get("band") == "No Band" and not x["fo"] and not fund.search(s))
         else:
             problems.append("Price bands: not read")
         out["news"] = section("Announcements", news, prev, for_day, {s for s, x in st.items() if x["turnover_cr"] >= 100})
