@@ -7,6 +7,7 @@ A number whose date is not the previous session is dropped and listed under "pro
 import csv
 import io
 import json
+import os
 import sys
 import time
 import zipfile
@@ -20,7 +21,13 @@ A = "https://nsearchives.nseindia.com"
 S = requests.Session()
 S.headers.update({"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36",
                   "Accept": "*/*", "Accept-Language": "en-US,en;q=0.9", "Referer": "https://www.nseindia.com/"})
-problems, checks = [], {}
+problems = []
+
+
+def clock():
+    """Now in IST. BRIEF_NOW=2026-12-29T07:02 replays an earlier morning for a test."""
+    t = os.environ.get("BRIEF_NOW")
+    return datetime.fromisoformat(t).replace(tzinfo=IST) if t else datetime.now(IST)
 
 
 def get(url, tries=3, **kw):
@@ -336,7 +343,7 @@ def news(d, for_day, keep):
 
 
 def main():
-    now = datetime.now(IST)
+    now = clock()
     hol = section("Holiday list", holidays) or set()
     today = now.date()
     trading = today.weekday() < 5 and today not in hol
