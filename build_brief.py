@@ -319,6 +319,18 @@ def nifty(d, hist):
 
 
 # ---------- world
+def rupee():
+    """Last Indian session's 15:30 price, the one before it, and the time. Yahoo's daily rupee bars close at the wrong hour."""
+    j = get("https://query1.finance.yahoo.com/v8/finance/chart/INR=X?interval=5m&range=5d").json()["chart"]["result"][0]
+    b = {}
+    for ts, c in zip(j["timestamp"], j["indicators"]["quote"][0]["close"]):
+        t = datetime.fromtimestamp(ts, IST)
+        if c and "09:00" <= f"{t:%H:%M}" <= "15:30":
+            b.setdefault(t.date(), []).append((t, c))
+    full = [b[d] for d in sorted(b) if len(b[d]) >= 30 and (d < clock().date() or clock().hour >= 16)]
+    return full[-1][-1][1], full[-2][-1][1], full[-1][-1][0]
+
+
 def world():
     now = datetime.now(IST)
     code = "FGHJKMNQUVXZ"
@@ -327,15 +339,16 @@ def world():
     out = {}
     for name, t in [("S&P 500", "^GSPC"), ("Nasdaq", "^IXIC"), ("Dow", "^DJI"), ("S&P futures", "ES=F"), ("Nikkei", "^N225"), ("KOSPI", "^KS11"), ("Hang Seng", "^HSI"),
                     ("USD/INR", "INR=X"), ("US 10-year", "^TNX")] + [("Brent", b) for b in br]:
-        r = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{t}?interval=1d&range=10d", tries=2)
+        r = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{t}?interval=1d&range=1d", tries=2)
         try:
             j = r.json()["chart"]["result"][0]
-            me, q = j["meta"], j["indicators"]["quote"][0]
+            me = j["meta"]
             when = datetime.fromtimestamp(me["regularMarketTime"], IST)
-            off = me.get("gmtoffset", 0)
-            today = (when.astimezone(timezone.utc) + timedelta(seconds=off)).date()
-            past = [c for ts, c in zip(j["timestamp"], q["close"]) if c and (datetime.fromtimestamp(ts, timezone.utc) + timedelta(seconds=off)).date() < today]
-            x = dict(value=round(me["regularMarketPrice"], 2), chg=round((me["regularMarketPrice"] / past[-1] - 1) * 100, 2), at=f"{when:%d %b %H:%M} IST", contract=t, vol=me.get("regularMarketVolume") or 0)
+            # Yahoo blanks yesterday's daily bar for hours, so never take the change from its daily bars
+            price, before = me["regularMarketPrice"], me["chartPreviousClose"]
+            if name == "USD/INR":
+                price, before, when = rupee()
+            x = dict(value=round(price, 2), chg=round((price / before - 1) * 100, 2), at=f"{when:%d %b %H:%M} IST", contract=t, vol=me.get("regularMarketVolume") or 0)
             if (now - when).days > 4:
                 raise ValueError("old")
             if name != "Brent" or "Brent" not in out or x["vol"] > out["Brent"]["vol"]:
