@@ -1,0 +1,22 @@
+name: Test the brief data
+# Read-only: builds the files and prints them. Nothing is saved to the repository.
+on:
+  push:
+    branches: [fresh-brief-pack]
+    paths: ["*.py", "ref/**", ".github/workflows/test-brief.yml"]
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q yfinance pandas requests
+      - run: python probe.py
+      - run: time python build_brief.py || true
+      - run: echo "BRIEFJSON $(gzip -9c data/brief.json | base64 -w0)"
