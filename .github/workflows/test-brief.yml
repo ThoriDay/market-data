@@ -17,6 +17,5 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q yfinance pandas requests
-      - run: python probe.py
       - run: time python build_brief.py || true
       - run: echo "BRIEFJSON $(gzip -9c data/brief.json | base64 -w0)"
