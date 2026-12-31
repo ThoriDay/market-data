@@ -19,6 +19,11 @@ for a,b in months(D.date(2025,1,1),D.date(2026,12,31)):
     rows+=[(r['symbol'],r['qe_Date'],'C' if r['consolidated']=='Consolidated' else 'S',r['broadcast_Date'],r.get('xbrl') or '','IF',r.get('type_Sub',''),'') for r in x]
     print(a,len(x))
 print('BAD windows',bad)
+def ts(v):
+    for f in ('%d-%b-%Y %H:%M:%S','%d-%b-%Y %H:%M','%d-%b-%Y'):
+        try: return D.datetime.strptime(str(v).title(),f)
+        except ValueError: pass
+    return D.datetime(2099,1,1)
 G={}
 for r in dict.fromkeys(rows):
     try: e=D.datetime.strptime(r[1].title(),'%d-%b-%Y')
@@ -31,7 +36,7 @@ for k,L in sorted(G.items()):
     if not x: no+=1;continue
     cs=[r for r in x if r[2]=='C'] or x
     # every version of the preferred basis, first one first, at most 3
-    seen=[];[seen.append(r) for r in sorted(cs,key=lambda r:D.datetime.strptime(r[3].title(),'%d-%b-%Y %H:%M:%S')) if r[4] not in [s[4] for s in seen]]
+    seen=[];[seen.append(r) for r in sorted(cs,key=lambda r:ts(r[3])) if r[4] not in [s[4] for s in seen]]
     sel+=[(k[0],k[1])+r[2:] for r in seen[:2]]
 print('wanted',sum(map(len,want.values())),'found',len(G),'without xml',no,'to fetch',len(sel))
 json.dump(sel,open('sel.json','w'));emit('index',json.dumps(sel).encode())
