@@ -13,6 +13,7 @@ def run(nm,q,k0,k1,cost=.0012,orlow=False):
         e=c[k];s=max(h[:k+1].max(),e*1.003);x=-(c[70]/e-1);hit=np.where(h[k+1:71]>=s)[0]
         if len(hit):j=k+1+hit[0];x=-(max(s,o[j])/e-1)
         o_.append((r.p,r.day,k,x-cost,s/e-1))
+    if len(o_)<5:print(nm,'few');return
     d=pd.DataFrame(o_,columns='p day k r risk'.split()).sort_values(['day','k'],kind='stable');d=d[d.groupby('day').cumcount()<3];s=d.groupby('day').r.mean()
     print(f'{nm:38s} n{len(d):5d}',d.groupby('p').r.mean().mul(100).round(2).to_dict(),'all',round(d.r.mean()*100,2),'t',round(s.mean()/s.std()*len(s)**.5,1),'win',round((d.r>0).mean()*100),'stop%',round(d.risk.median()*100,1))
 S=(m.rs<=10)&(m.gx>.005)&(m.gap<.05);V=(m.rvol>5)&(m.gx>.005)
