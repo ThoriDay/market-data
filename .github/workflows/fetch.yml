@@ -50,6 +50,11 @@ jobs:
         continue-on-error: true
         run: python build_watchlists.py || echo "::warning::watchlists.json was not refreshed"
 
+      - name: Build the intraday lists
+        timeout-minutes: 5
+        continue-on-error: true
+        run: python build_intraday.py || echo "::warning::intraday_lists.json was not refreshed"
+
       - name: Save to the repository
         run: |
           git config user.name "market-data-bot"

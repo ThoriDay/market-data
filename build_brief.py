@@ -420,6 +420,7 @@ def main():
         except Exception:
             ref = []
     names = {x["TckrSymb"] for x in ref if x["FinInstrmTp"] == "STF"}
+    out["fo_names"] = sorted(names)
     st = section("Stock table", stocks, ses, names, sect) if ses else None
     out["nifty"] = section("Nifty", nifty, prev, hist)
     out["indices"] = section("Sector indices", indices, prev, ses[-6][0] if len(ses) > 6 else prev)
