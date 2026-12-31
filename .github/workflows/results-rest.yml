@@ -1,0 +1,17 @@
+name: Results history, remaining filings (study, read-only)
+on:
+  push:
+    branches: [results-history]
+    paths: ["study/rest.json"]
+permissions:
+  contents: read
+jobs:
+  rest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests pandas
+      - run: cp study/rest.json sel.json && sed -i "s/resB/resBr/" study/fetch.py && python study/fetch.py 0 1
