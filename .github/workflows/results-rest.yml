@@ -8,10 +8,12 @@ permissions:
 jobs:
   rest:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 55
+    strategy:
+      matrix: {i: [0, 1]}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q requests pandas
-      - run: cp study/rest.json sel.json && sed -i "s/resB/resBr/" study/fetch.py && python study/fetch.py 0 1
+      - run: cp study/rest.json sel.json && sed -i "s/resB/resBr/" study/fetch.py && python study/fetch.py ${{ matrix.i }} 2

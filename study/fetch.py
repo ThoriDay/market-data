@@ -10,14 +10,21 @@ def ctx(t):
         if 'explicitMember' in m[2] or 'typedMember' in m[2]: continue
         o[m[1]]=re.findall(r'\d{4}-\d\d-\d\d',m[2])
     return o
+import signal
+def late(*a): raise TimeoutError
+signal.signal(signal.SIGALRM,late)
 for x in sel[:lim]:
     if time.time()-T0>5.3*3600: st['timeout']+=1;continue
     r=c.get(x[4]);code=None if r is None else r.status_code;st[code]+=1
     if code!=200: out.append([x[4].split('/')[-1],code]);continue
-    t=r.content.decode('utf8','replace');cx=ctx(t);F={}
-    for tag,at,cr,v in f.findall(t):
-        if (cr in cx or re.fullmatch(r'(One|Two|Three|Four|Five)[DI]',cr)) and K.search(tag): F.setdefault(cr,{}).setdefault(tag,v);cnt[tag]+=1
-    out.append([x[4].split('/')[-1],200,{k:cx.get(k,[]) for k in F},F,re.findall(r'<[\w-]+:(DateOf(?:Start|End)OfReportingPeriod|NatureOfReportStandaloneConsolidated|LevelOfRounding\w*)\s[^<>]*contextRef="([^"]+)"[^<>]*>([^<]+)<',t)])
+    signal.alarm(8)
+    try:
+        t=r.content.decode('utf8','replace');cx=ctx(t);F={}
+        for tag,at,cr,v in f.findall(t):
+            if (cr in cx or re.fullmatch(r'(One|Two|Three|Four|Five)[DI]',cr)) and K.search(tag): F.setdefault(cr,{}).setdefault(tag,v);cnt[tag]+=1
+        out.append([x[4].split('/')[-1],200,{k:cx.get(k,[]) for k in F},F,re.findall(r'<[\w-]+:(DateOf(?:Start|End)OfReportingPeriod|NatureOfReportStandaloneConsolidated|LevelOfRounding\w*)\s[^<>]*contextRef="([^"]+)"[^<>]*>([^<]+)<',t)])
+    except TimeoutError: st['parse too slow']+=1;print('SLOW',x[4],len(r.content),flush=True)
+    signal.alarm(0)
 print(st,round(time.time()-T0));print(cnt.most_common(150))
 if lim<100: print(json.dumps(out)[:6000])
 emit(f'resB{i}',json.dumps(out,separators=(',',':')).encode())
