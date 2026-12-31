@@ -45,6 +45,11 @@ jobs:
       - name: Build the morning brief's numbers
         run: python build_brief.py || echo "::warning::brief.json has gaps, see its problems list"
 
+      - name: Build the stock watchlists
+        timeout-minutes: 6
+        continue-on-error: true
+        run: python build_watchlists.py || echo "::warning::watchlists.json was not refreshed"
+
       - name: Save to the repository
         run: |
           git config user.name "market-data-bot"

@@ -5,6 +5,7 @@
 """
 import argparse
 import json
+import os
 from datetime import datetime, timedelta, timezone
 
 p = argparse.ArgumentParser()
@@ -21,6 +22,14 @@ if not B.get("nifty"):
     print("BUT NIFTY IS MISSING: rebuild yesterday from data/intraday/NIFTY50.csv (5-minute candles) before writing any level")
 print("Not read:", "; ".join(B["problems"]) or "nothing missing")
 risk = a.balance / 100
+try:       # stock lists built from the last close; anything older than the previous session is not used
+    WL = json.load(open(os.path.join(os.path.dirname(a.file), "watchlists.json")))
+    WL_WHY = None if WL["date"] == B["prev_session"] else f"STALE, built from {WL['date']}: not used"
+except (OSError, ValueError, KeyError):
+    WL_WHY = "not read"
+if WL_WHY:
+    WL = None
+AVOID = {"downtrend": "downtrend", "worst30": "worst 30 of 12 months", "low52": "fresh 52-week low", "bad_news": "bad-news drop", "washed_out": "washed out"}
 N, O, ST = B.get("nifty"), B.get("options"), B.get("stocks") or {}
 
 
@@ -120,9 +129,30 @@ def gate(s, side):
     if not x["fo"]:
         (bad if sd < 0 else warn).append(f"not in F&O (price limit {x.get('band', '?')}%)")
     if (B.get("results") or {}).get(s) == "tomorrow": warn.append("results tomorrow")
+    if WL and sd > 0:
+        w = [t for k, t in AVOID.items() if s in WL["avoid"][k]]
+        if w: warn.append(f"on an avoid list ({', '.join(w)}): day trade only, never hold overnight")
     if not B.get("ban"): bad.append("ban list not read")
     if not B.get("results"): bad.append("results list not read")
     return bad, warn, (x, sec, n, stop)
+
+
+def watchlists():
+    print("\nWATCHLISTS:", WL_WHY or f"{WL['stocks']} stocks sorted at the {WL['date']} close" + (f" | gaps: {'; '.join(WL['problems'])}" if WL["problems"] else ""))
+    if not WL:
+        return
+    d = list(WL["dip"].items())
+    print(f"Dip in uptrend, PAPER: buy at today's open, sell at the close on {WL['dip_exit']}, no stop. {len(d)} names, first 5:",
+          " · ".join(f"{s} {x['close']} ({x['chg']:+}%, 12 months {x['year']:+}%)" for s, x in d[:5]) or "none")
+    q = WL["paper"]
+    print(f"  Paper score before charges: {q['closed']} closed" + (f", {q['won']}% won, average {q['avg_gross']:+}%" if q["closed"] else "")
+          + (f"; first-5 names {q['top5_closed']} closed, average {q['top5_avg_gross']:+}%" if q["top5_closed"] else "") + f" | {q['open']} open")
+    n = [(s, k) for k in ("good_news", "stretched") for s in WL[k] if (ST.get(s) or {}).get("fo") and s not in (B.get("ban") or [])]
+    print("Extra day shorts, PAPER (good-news jump or stretched, F&O only):", " · ".join(f"{s} ({k.replace('_', ' ')})" for s, k in n) or "none")
+    big = lambda k: [s for s in WL["avoid"][k] if s in ST]
+    print("AVOID buying to hold overnight (Rs 100 cr+ names):", " | ".join(f"{t}: {', '.join(big(k)) or 'none'}" for k, t in AVOID.items()))
+    if today[5:7] in ("01", "04", "07", "10") and today[:7] != B["prev_session"][:7]:
+        print("LEADERS, quarterly refresh day (investing, equal amounts of all 15):", ", ".join(WL["leaders"]))
 
 
 op = nifty() if N else print("\nNIFTY: not read, no levels")
@@ -139,6 +169,7 @@ if ST:
     for s, t in sorted(nw, key=lambda z: -ST[z[0]]["turnover_cr"])[:15]:
         print(f"  {s} [{ST[s]['sector']}] {t[:190]}")
     print("Setup R:", B.get("setup_r") or "none")
+watchlists()
 print("WORLD:", " · ".join(f"{k} {z['value']} ({z['chg']:+}%, {z['at']}{', ' + z['contract'] if k == 'Brent' else ''})" for k, z in (B.get("world") or {}).items()) or "not read")
 if ST and not a.pick:
     for side, secs in (("SHORT", B["sectors"][:3]), ("BUY", B["sectors"][::-1][:3])):
