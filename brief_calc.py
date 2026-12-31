@@ -167,18 +167,20 @@ def intraday():
     if not IL:
         return
     out = [s for s in IL["movers"] if s in (B.get("ban") or []) or (B.get("results") or {}).get(s) == "today"]
-    for s, x in [z for z in IL["movers"].items() if z[0] not in out][:15]:
-        v = f"{x['vol15'] / 1e5:.2f} lakh, so TRAP needs {x['vol15'] * 5 / 1e5:.1f} lakh by 9:30" if x["vol15"] else "not read"
-        print(f"  {s} [{x['sector']}] {x['close']} ({x['chg']:+}%) | moves {x['range']}% a day | yesterday {x['low']}-{x['high']} | normal 9:15-9:30 volume {v}")
+    on = [z for z in IL["movers"].items() if z[0] not in out]
+    need = lambda x: f"{x['vol15'] * 5 / 1e5:.1f} lakh" if x["vol15"] else "not read"
+    for s, x in on[:15]:
+        print(f"  {s} [{x['sector']}] {x['close']} ({x['chg']:+}%) | moves {x['range']}% a day | yesterday {x['low']}-{x['high']} | TRAP needs {need(x)} shares by 9:30")
+    print("  Next, for TRAP only:", " · ".join(f"{s} {need(x)}" for s, x in on[15:]))
     if out:
         print("  Left out (ban or results today):", ", ".join(out))
-    m = IL["movers_score"]
+    m, q = IL["movers_score"], IL["paper"]
     print("List record since 1 Jan 2027:", f"{m['moved']} of {m['names']} names moved 2%+ after 9:30 ({100 * m['moved'] / m['names']:.0f}%)" if m else "no days yet", "| tested 2022-26: 65% of the first 15, against 33% for all F&O stocks")
-    q = IL["paper"]
-    say = lambda k: f"{q[k]['trades']} trades" + (f", {q[k]['won']}% won, average {q[k]['avg_net']:+}% after charges" if q[k]["trades"] else "")
-    print(f"TRAP short, PAPER: {say('TRAP')} | WASHOUT buy, PAPER, {'ON today' if IL['washout_on'] else 'off today: the average stock did not fall 1% yesterday'}: {say('WASHOUT')}")
-    r = a.balance / 100
-    print(f"Size at 1% risk with a usual 1.8% stop: Rs {r / .018:,.0f} position, charges about 0.28%: the tested TRAP edge at that size is about zero. Rs 40,000 on margin: charges about 0.16%, a stop costs about Rs 720 = {72000 / a.balance:.0f}% of the balance")
+    say = lambda k: f"{q[k]['trades']} trades" + (f", {q[k]['won']}% won, average {q[k]['avg_net']:+}% after 0.12% charges" if q[k]["trades"] else "")
+    print(f"TRAP short on list names, PAPER: {say('TRAP')} | on other F&O names: {say('TRAP-OTHER')}")
+    print(f"WASHOUT buy, PAPER, {'ON today' if IL['washout_on'] else 'off today (the average stock did not fall 1% yesterday)'}: {say('WASHOUT')}")
+    pos = a.balance / 100 / .023
+    print(f"TRAP size: 1% risk with its usual 2.3% stop = Rs {pos:,.0f} position, charges about 0.28% (Rs {pos * .0028:,.0f}). Rs 40,000 on margin: charges about 0.16% (Rs 64), a stop costs about Rs 920 = {92000 / a.balance:.0f}% of the balance")
 
 
 op = nifty() if N else print("\nNIFTY: not read, no levels")
