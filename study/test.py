@@ -1,6 +1,6 @@
 import pandas as pd,numpy as np,itertools,sys,warnings;warnings.filterwarnings('ignore')
 import g
-from multiprocessing import Pool
+import multiprocessing as mp;Pool=mp.get_context('fork').Pool
 d=pd.read_pickle('t.pkl').sort_values('k',kind='stable').reset_index(drop=True);P=sorted(d.p.unique());pd.set_option('display.width',250);pd.set_option('display.max_colwidth',90)
 raw={c:d[c]*d.sd for c in('gapx','rs','mk1','yr')}
 def rep(n,q,ex='r2',top=3,cost=.0012):
