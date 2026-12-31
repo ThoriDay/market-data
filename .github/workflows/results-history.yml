@@ -7,14 +7,43 @@ on:
 permissions:
   contents: read
 jobs:
-  probe:
+  index:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q requests pandas
-      - run: python study/probe.py
+      - run: python study/index.py
+      - run: python study/fetch.py 0 400 40
       - uses: actions/upload-artifact@v4
-        with: {name: probe, path: "out_*", retention-days: 5}
+        with: {name: sel, path: sel.json, retention-days: 3}
+  futures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix: {r: ["2019-12-02 2021-06-30", "2021-07-01 2022-12-31", "2023-01-01 2024-06-30", "2024-07-01 2025-09-30", "2025-10-01 2026-12-30"]}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests pandas
+      - run: python study/fut.py ${{ matrix.r }}
+  results:
+    needs: index
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix: {i: [0, 1, 2, 3]}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests pandas
+      - uses: actions/download-artifact@v4
+        with: {name: sel}
+      - run: python study/fetch.py ${{ matrix.i }} 4
