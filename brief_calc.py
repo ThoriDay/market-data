@@ -29,6 +29,13 @@ except (OSError, ValueError, KeyError):
     WL_WHY = "not read"
 if WL_WHY:
     WL = None
+try:
+    IL = json.load(open(os.path.join(os.path.dirname(a.file), "intraday_lists.json")))
+    IL_WHY = None if IL["date"] == B["prev_session"] and IL["for_day"] == today else f"STALE, built for {IL['for_day']}: not used"
+except (OSError, ValueError, KeyError):
+    IL_WHY = "not read"
+if IL_WHY:
+    IL = None
 AVOID = {"downtrend": "downtrend", "worst30": "worst 30 of 12 months", "low52": "fresh 52-week low", "bad_news": "bad-news drop", "washed_out": "washed out"}
 N, O, ST = B.get("nifty"), B.get("options"), B.get("stocks") or {}
 
@@ -155,6 +162,25 @@ def watchlists():
         print("LEADERS, quarterly refresh day (investing, equal amounts of all 15):", ", ".join(WL["leaders"]))
 
 
+def intraday():
+    print("\nINTRADAY LIST:", IL_WHY or f"the F&O stocks most likely to move today, up OR down (not a direction), biggest first" + (f" | gaps: {'; '.join(IL['problems'])}" if IL["problems"] else ""))
+    if not IL:
+        return
+    out = [s for s in IL["movers"] if s in (B.get("ban") or []) or (B.get("results") or {}).get(s) == "today"]
+    for s, x in [z for z in IL["movers"].items() if z[0] not in out][:15]:
+        v = f"{x['vol15'] / 1e5:.2f} lakh, so TRAP needs {x['vol15'] * 5 / 1e5:.1f} lakh by 9:30" if x["vol15"] else "not read"
+        print(f"  {s} [{x['sector']}] {x['close']} | moves {x['range']}% a day | yesterday {x['low']}-{x['high']} | normal 9:15-9:30 volume {v}")
+    if out:
+        print("  Left out (ban or results today):", ", ".join(out))
+    m = IL["movers_score"]
+    print("List record since 1 Jan 2027:", f"{m['moved']} of {m['names']} names moved 2%+ after 9:30 ({100 * m['moved'] / m['names']:.0f}%)" if m else "no days yet", "| tested 2022-26: 65% of the first 15, against 33% for all F&O stocks")
+    q = IL["paper"]
+    say = lambda k: f"{q[k]['trades']} trades" + (f", {q[k]['won']}% won, average {q[k]['avg_net']:+}% after charges" if q[k]["trades"] else "")
+    print(f"TRAP short, PAPER: {say('TRAP')} | WASHOUT buy, PAPER, {'ON today' if IL['washout_on'] else 'off today: the average stock did not fall 1% yesterday'}: {say('WASHOUT')}")
+    r = a.balance / 100
+    print(f"Size at 1% risk with a usual 1.8% stop: Rs {r / .018:,.0f} position, charges about 0.28%: the tested TRAP edge at that size is about zero. Rs 40,000 on margin: charges about 0.16%, a stop costs about Rs 720 = {72000 / a.balance:.0f}% of the balance")
+
+
 op = nifty() if N else print("\nNIFTY: not read, no levels")
 if N:
     option_block(op)
@@ -169,6 +195,7 @@ if ST:
     for s, t in sorted(nw, key=lambda z: -ST[z[0]]["turnover_cr"])[:15]:
         print(f"  {s} [{ST[s]['sector']}] {t[:190]}")
     print("Setup R:", B.get("setup_r") or "none")
+intraday()
 watchlists()
 print("WORLD:", " · ".join(f"{k} {z['value']} ({z['chg']:+}%, {z['at']}{', ' + z['contract'] if k == 'Brent' else ''})" for k, z in (B.get("world") or {}).items()) or "not read")
 if ST and not a.pick:

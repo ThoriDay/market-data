@@ -19,6 +19,8 @@ from build_brief import A, bhav, clock, get, holidays, rows, step
 OUT, LOG, NAMES = "data/watchlists.json", "data/dip_paper.csv", "data/nse_companies.txt"
 SESSIONS, NEED, HOLD = 290, 275, 10
 START = "2026-12-31"       # first signal date of the paper record
+# How far a stock is likely to move tomorrow, either way. Average, spread and weight of each fact, fitted on 2017-18 5-minute candles only.
+MOVE = {"range10": (0.030702, 0.011493, 0.35957), "range1": (0.030771, 0.01865, 0.20768), "turnover": (1.3891, 1.2625, -0.034198), "ret1": (0.014381, 0.014807, 0.071224), "ret5": (0.033736, 0.033304, 0.088917), "off_high": (-0.13477, 0.11771, -0.039985), "market1": (0.0085457, 0.0070383, 0.052537)}
 problems = []
 
 
@@ -132,7 +134,19 @@ def lists(d):
     X["washed_out"] = U & (five <= -.15)
     score = (mom / vol).where(U)
     lead = score.where((C > m200) & (C >= .75 * hi) & (five > -.15))
-    return X, score, lead, dict(C=C, O=O, ret=ret, r12=C / C.shift(250) - 1, off=C / hi - 1, med=med, U=U)
+    size = (H - L) / C
+    return X, score, lead, dict(C=C, O=O, ret=ret, r12=C / C.shift(250) - 1, off=C / hi - 1, med=med, U=U, H=H, L=L, vr=vr, size=size, five=five)
+
+
+def moves(V):
+    """{symbol: [move score, 10-day average range %, high, low, close]} for stocks trading Rs 25 crore+ a day, and the average stock's change."""
+    i = V["C"].index[-1]
+    mk = float(V["ret"].loc[i][V["U"].loc[i]].mean())
+    r10 = V["size"].rolling(10).mean().loc[i]
+    f = dict(range10=r10, range1=V["size"].loc[i], turnover=V["vr"].loc[i], ret1=V["ret"].loc[i].abs(), ret5=V["five"].loc[i].abs(), off_high=V["off"].loc[i])
+    t = sum((x.clip(-1, 8).fillna(0) - MOVE[k][0]) / MOVE[k][1] * MOVE[k][2] for k, x in f.items()) + (abs(mk) - MOVE["market1"][0]) / MOVE["market1"][1] * MOVE["market1"][2]
+    on = V["med"].loc[i][V["U"].loc[i] & (V["med"].loc[i] >= 25)].index
+    return {s: [round(float(t[s]), 3), round(float(r10[s]) * 100, 2)] + [round(float(V[k].at[i, s]), 2) for k in "HLC"] for s in on}, round(mk * 100, 2)
 
 
 def paper(X, score, V):
@@ -175,7 +189,7 @@ def main():
     prev = step(for_day, -1, hol)
     if os.path.exists(OUT) and not os.environ.get("WL_FORCE"):
         z = json.load(open(OUT))
-        if z["date"] == str(prev) and not z["problems"]:
+        if z["date"] == str(prev) and not z["problems"] and "moves" in z:
             print("lists for", prev, "are already built")
             return 0
     d = load(prev)
@@ -217,6 +231,7 @@ def main():
                good_news=table(by_size("good_news")), stretched=table(by_size("stretched")), high52=table(by_size("high52")),
                avoid={k: sorted(on(k)) for k in ("downtrend", "worst30", "low52", "bad_news", "washed_out")}, uptrend=sorted(on("uptrend")),
                paper=paper(X, score, V), problems=problems)
+    out["moves"], out["market_chg"] = moves(V)
     json.dump(out, open(OUT, "w"), separators=(",", ":"))
     print("lists for", prev, "|", len(V["C"]), "sessions |", out["stocks"], "stocks |", {k: len(out[k]) for k in ("uptrend", "dip", "good_news", "stretched", "high52")},
           {k: len(v) for k, v in out["avoid"].items()}, "| renamed", len(ren), "| splits read", len(ev), "| problems:", problems or "none")

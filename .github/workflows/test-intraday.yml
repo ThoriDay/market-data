@@ -1,0 +1,22 @@
+name: Test - intraday lists (writes nothing)
+on:
+  push:
+    branches: [intraday-lists]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q yfinance pandas requests
+      - run: python build_brief.py | tail -5
+      - run: WL_FORCE=1 python build_watchlists.py
+      - run: time python build_intraday.py
+      - run: python build_intraday.py
+      - run: python brief_calc.py data/brief.json --balance 14124 --today $(python -c "import json;print(json.load(open('data/brief.json'))['for_day'])") | sed -n '/INTRADAY/,/WATCHLISTS/p;1,3p'
+      - run: cat data/intraday_lists.json
