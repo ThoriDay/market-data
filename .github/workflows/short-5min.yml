@@ -1,0 +1,21 @@
+name: Study - weak short from 9:20 on 5-minute history (read-only)
+on:
+  push:
+    branches: [results-history]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bars-*
+          path: bars
+          run-id: 52950918408
+          github-token: ${{ github.token }}
+      - run: pip install -q numpy pandas
+      - run: python study/short5.py bars
