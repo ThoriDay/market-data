@@ -19,5 +19,4 @@ jobs:
           github-token: ${{ github.token }}
       - run: pip install -q numpy pandas
       - run: cd study && python build.py ../bars
-      - run: cd study && python trig3.py
-      - run: cd study && python t6.py
+      - run: cd study && python s.py
