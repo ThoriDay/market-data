@@ -24,6 +24,10 @@ def ts(v):
         try: return D.datetime.strptime(str(v).title(),f)
         except ValueError: pass
     return D.datetime(2099,1,1)
+old=set(json.load(open('study/old.json')))
+import re
+def again(r):
+    m=re.search(r'_(\d\d)(\d\d)(20\d\d)\d+_WEB',r[4]);return r[0] not in old or not m or (int(m[3]),int(m[2]))<(2023,7)
 G={}
 for r in dict.fromkeys(rows):
     try: e=D.datetime.strptime(r[1].title(),'%d-%b-%Y')
@@ -39,10 +43,10 @@ for k,L in sorted(G.items()):
     seen=[];[seen.append(r) for r in sorted(cs,key=lambda r:ts(r[3])) if r[4] not in [s[4] for s in seen]]
     sel+=[(k[0],k[1])+r[2:] for r in seen[:2]]
 print('wanted',sum(map(len,want.values())),'found',len(G),'without xml',no,'to fetch',len(sel))
-json.dump(sel,open('sel.json','w'));emit('index',json.dumps(sel).encode())
-emit('all',json.dumps([k+(len(L),) for k,L in G.items()]).encode())
+fe=[r for r in sel if again(r)];print('fetch now',len(fe));json.dump(fe,open('sel.json','w'));emit('index2',json.dumps(sel).encode())
+emit('all2',json.dumps([k+(len(L),) for k,L in G.items()]).encode())
 ca=[]
 for y in range(2018,2027):
     for a,b in(('01-01','30-06'),('01-07','31-12')):
         ca+=[(r['symbol'],r['exDate'],r['subject'],r['faceVal'],r['series']) for r in pull(W+'/api/corporates-corporateActions',index='equities',from_date=f'{a}-{y}',to_date=f'{b}-{y}')]
-print('corp actions',len(ca));emit('ca',json.dumps(ca).encode())
+print('corp actions',len(ca));emit('ca2',json.dumps(ca).encode())

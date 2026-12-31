@@ -16,8 +16,8 @@ for x in sel[:lim]:
     if code!=200: out.append([x[4].split('/')[-1],code]);continue
     t=r.content.decode('utf8','replace');cx=ctx(t);F={}
     for tag,at,cr,v in f.findall(t):
-        if cr in cx and K.search(tag): F.setdefault(cr,{}).setdefault(tag,v);cnt[tag]+=1
-    out.append([x[4].split('/')[-1],200,{k:cx[k] for k in F},F])
+        if (cr in cx or re.fullmatch(r'(One|Two|Three|Four|Five)[DI]',cr)) and K.search(tag): F.setdefault(cr,{}).setdefault(tag,v);cnt[tag]+=1
+    out.append([x[4].split('/')[-1],200,{k:cx.get(k,[]) for k in F},F,re.findall(r'<[\w-]+:(DateOf(?:Start|End)OfReportingPeriod|NatureOfReportStandaloneConsolidated|LevelOfRounding\w*)\s[^<>]*contextRef="([^"]+)"[^<>]*>([^<]+)<',t)])
 print(st,round(time.time()-T0));print(cnt.most_common(150))
 if lim<100: print(json.dumps(out)[:6000])
-emit(f'res{i}',json.dumps(out,separators=(',',':')).encode())
+emit(f'resB{i}',json.dumps(out,separators=(',',':')).encode())
