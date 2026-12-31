@@ -3,7 +3,7 @@ name: Results history (study, read-only)
 on:
   push:
     branches: [results-history]
-    paths: ["study/index.py", "study/fetch.py", "study/want.json"]
+    paths: ["study/index.py", "study/fetch.py"]
 permissions:
   contents: read
 jobs:

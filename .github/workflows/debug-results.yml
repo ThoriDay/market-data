@@ -13,5 +13,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q requests
-      - run: python3 study/debug.py https://nsearchives.nseindia.in/corporate/xbrl/NBFC_INDAS_81136_602719_03022022051759_WEB.xml https://nsearchives.nseindia.in/corporate/xbrl/BANKING_38934_35177_14082018052533_WEB.xml https://nsearchives.nseindia.in/corporate/xbrl/INDAS_84409_654159_13052022043856_WEB.xml https://nsearchives.nseindia.in/corporate/xbrl/INDAS_55041_250771_08052020092114_WEB.xml
+      - run: python3 study/debug.py https://nsearchives.nseindia.in/corporate/xbrl/INDAS_55041_250771_08052020092114_WEB.xml
 
