@@ -1,0 +1,21 @@
+name: Test the watchlists
+on:
+  push:
+    branches: [daily-watchlists]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q yfinance pandas requests
+      - run: time BRIEF_NOW=2026-12-31T07:02 python build_watchlists.py
+      - run: python build_watchlists.py
+      - run: python brief_calc.py data/brief.json --gift 25000 --balance 12000 --today $(python -c "import json;print(json.load(open('data/brief.json'))['for_day'])") --pick KEC:BUY
+      - run: cat data/dip_paper.csv || true
+      - run: echo "WLJSON $(gzip -9c data/watchlists.json | base64 -w0)"
