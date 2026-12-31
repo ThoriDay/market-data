@@ -169,7 +169,7 @@ def intraday():
     out = [s for s in IL["movers"] if s in (B.get("ban") or []) or (B.get("results") or {}).get(s) == "today"]
     for s, x in [z for z in IL["movers"].items() if z[0] not in out][:15]:
         v = f"{x['vol15'] / 1e5:.2f} lakh, so TRAP needs {x['vol15'] * 5 / 1e5:.1f} lakh by 9:30" if x["vol15"] else "not read"
-        print(f"  {s} [{x['sector']}] {x['close']} | moves {x['range']}% a day | yesterday {x['low']}-{x['high']} | normal 9:15-9:30 volume {v}")
+        print(f"  {s} [{x['sector']}] {x['close']} ({x['chg']:+}%) | moves {x['range']}% a day | yesterday {x['low']}-{x['high']} | normal 9:15-9:30 volume {v}")
     if out:
         print("  Left out (ban or results today):", ", ".join(out))
     m = IL["movers_score"]

@@ -7,6 +7,7 @@ Rules tested on 2017-20 and 2022-26 candles. TRAP: opened 0.5+ points above the 
 short the first 5-minute close under the average price (VWAP) from 9:30 to 12:00, stop the day's high, out 15:10.
 WASHOUT: the average stock fell 1%+ yesterday, this one opens 1.5+ points below the average; buy the first close over VWAP, stop the day's low.
 """
+import csv
 import json
 import os
 import sys
@@ -59,11 +60,11 @@ def trade(bars, side):
 
 
 def record(D, chg):
-    """Paper trades for every day in the candles. chg = the average stock's change in %, by day."""
+    """Paper trades for every day that has at least 12 earlier days in the candles, and those days. chg = the average stock's change in %, by day."""
     days = sorted({d for x in D.values() for d in x})
-    out = []
+    out, done = [], []
     for n, d in enumerate(days):
-        if n == 0 or d < START:
+        if n < 12 or d < START:
             continue
         gap, rv = {}, {}
         for s, x in D.items():
@@ -78,17 +79,18 @@ def record(D, chg):
                 rv[s] = sum(b[5] for b in q if b[0] < 3) / (sum(old) / len(old))
         if len(gap) < 100:
             continue
+        done.append(d)
         avg = sum(gap.values()) / len(gap)
         for s, g in gap.items():
             rule = "TRAP" if g - avg > .5 and rv.get(s, 0) > 5 else "WASHOUT" if g - avg < -1.5 and chg.get(days[n - 1], 0) < -1 else None
             t = trade(D[s][d], -1 if rule == "TRAP" else 1) if rule else None
             if t:
                 out.append(dict(day=d, rule=rule, symbol=s, gap_vs_avg=round(g - avg, 2), volume_x=round(rv.get(s, 0), 1), entry_time=t[0], entry=round(t[1], 2), stop=round(t[2], 2), exit=round(t[3], 2), net_pct=round(t[4] - COST, 2)))
-    return days, out
+    return days, done, out
 
 
 def merge(path, new, days, key):
-    """Days still inside the candle window are written afresh; older days stay as they were saved."""
+    """Days worked out again this time are written afresh; older days stay as they were saved."""
     old = pd.read_csv(path, dtype={"day": str}) if os.path.exists(path) else pd.DataFrame()
     if len(old):
         old = old[~old.day.isin(days)]
@@ -115,9 +117,10 @@ def main():
     if old.get("date") == prev and not old.get("problems") and old.get("candles_to") == prev and not os.environ.get("WL_FORCE"):
         print("intraday lists for", prev, "are already built")
         return 0
-    fo = {s for s, x in B["stocks"].items() if x.get("fo") and not x.get("split")}
+    fo = set(B.get("fo_names") or []) - {s for s, x in B["stocks"].items() if x.get("split")}
     if len(fo) < 100:
         raise ValueError(f"only {len(fo)} F&O stocks")
+    sect = {x["symbol"]: x["sector"] for x in csv.DictReader(open("ref/sectors.csv"))}
     isin = {x["SYMBOL"]: x["ISIN NUMBER"] for x in rows(get(f"{A}/content/equities/EQUITY_L.csv").text)}
     D, miss, last = {}, [], 0
     for s in sorted(fo):
@@ -132,8 +135,8 @@ def main():
         problems.append(f"no 5-minute candles for {len(miss)} stocks")
     chg = dict(old.get("market_chg") or {})
     chg[prev] = W["market_chg"]
-    days, new = record(D, chg)
-    P = merge(PAPER, new, days, ["day", "entry_time"]) if new or os.path.exists(PAPER) else pd.DataFrame()
+    days, done, new = record(D, chg)
+    P = merge(PAPER, new, done, ["day", "entry_time"]) if new or os.path.exists(PAPER) else pd.DataFrame()
     vol = {}
     for s, x in D.items():
         v = [sum(b[5] for b in x[d] if b[0] < 3) for d in days[-14:] if d in x]
@@ -160,7 +163,7 @@ def main():
         r = P[P.rule == rule].net_pct if len(P) else pd.Series(dtype=float)
         return dict(trades=len(r), won=round((r > 0).mean() * 100) if len(r) else None, avg_net=round(r.mean(), 2) if len(r) else None)
     out = dict(date=prev, for_day=str(for_day), candles_to=days[-1] if days else None, built_ist=now.isoformat(timespec="minutes"),
-               movers={s: dict(sector=B["stocks"][s]["sector"], range=v[1], high=v[2], low=v[3], close=v[4], vol15=vol.get(s)) for _, s, v in mv[:SHOW]},
+               movers={s: dict(sector=sect.get(s, "?"), chg=v[5], range=v[1], high=v[2], low=v[3], close=v[4], vol15=vol.get(s)) for _, s, v in mv[:SHOW]},
                vol15=vol, washout_on=W["market_chg"] < -1, market_chg=dict(sorted(chg.items())[-30:]), lists=(hist + [dict(day=str(for_day), names=top)])[-15:],
                paper={r: score(r) for r in ("TRAP", "WASHOUT")}, movers_score=dict(names=int(M.names.sum()), moved=int(M.moved_2pct.sum())) if len(M) else None,
                last_trades=P[P.day == P.day.max()].to_dict("records")[:8] if len(P) else [], problems=problems)

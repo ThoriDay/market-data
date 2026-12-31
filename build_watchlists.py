@@ -139,14 +139,14 @@ def lists(d):
 
 
 def moves(V):
-    """{symbol: [move score, 10-day average range %, high, low, close]} for stocks trading Rs 25 crore+ a day, and the average stock's change."""
+    """{symbol: [move score, 10-day average range %, high, low, close, change %]} for stocks trading Rs 25 crore+ a day, and the average stock's change."""
     i = V["C"].index[-1]
     mk = float(V["ret"].loc[i][V["U"].loc[i]].mean())
     r10 = V["size"].rolling(10).mean().loc[i]
     f = dict(range10=r10, range1=V["size"].loc[i], turnover=V["vr"].loc[i], ret1=V["ret"].loc[i].abs(), ret5=V["five"].loc[i].abs(), off_high=V["off"].loc[i])
     t = sum((x.clip(-1, 8).fillna(0) - MOVE[k][0]) / MOVE[k][1] * MOVE[k][2] for k, x in f.items()) + (abs(mk) - MOVE["market1"][0]) / MOVE["market1"][1] * MOVE["market1"][2]
     on = V["med"].loc[i][V["U"].loc[i] & (V["med"].loc[i] >= 25)].index
-    return {s: [round(float(t[s]), 3), round(float(r10[s]) * 100, 2)] + [round(float(V[k].at[i, s]), 2) for k in "HLC"] for s in on}, round(mk * 100, 2)
+    return {s: [round(float(t[s]), 3), round(float(r10[s]) * 100, 2)] + [round(float(V[k].at[i, s]), 2) for k in "HLC"] + [round(float(V["ret"].at[i, s]) * 100, 1)] for s in on}, round(mk * 100, 2)
 
 
 def paper(X, score, V):
