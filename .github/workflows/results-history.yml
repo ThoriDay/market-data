@@ -1,0 +1,20 @@
+name: Results history (study, read-only)
+# Downloads past quarterly results for a backtest. Saves nothing to the repository.
+on:
+  push:
+    branches: [results-history]
+    paths: ["study/**", ".github/workflows/results-history.yml"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q requests pandas
+      - run: python study/probe.py
+      - uses: actions/upload-artifact@v4
+        with: {name: probe, path: "out_*", retention-days: 5}
