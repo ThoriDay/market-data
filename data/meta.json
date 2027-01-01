@@ -1,8 +1,7 @@
 {
- "run_ist": "2027-01-01T12:26:26+05:30",
+ "run_ist": "2027-01-01T13:10:10+05:30",
  "symbols": 178,
  "failures": [
-  "NIFTY_MEDIA (^CNXMEDIA): no daily data",
   "BSE Sensex option chain: Expecting value: line 1 column 1 (char 0)"
  ]
 }
