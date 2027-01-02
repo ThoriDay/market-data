@@ -1,0 +1,21 @@
+name: Test - paper records (writes nothing)
+on:
+  push:
+    branches: [paper-records-test]
+permissions:
+  contents: read
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q yfinance pandas requests
+      - run: |
+          WL_FORCE=1 python build_intraday.py
+          for f in intraday_paper movers_score movers_daily; do echo "== $f"; cat data/$f.csv; done
+          python -c "import json;p=json.load(open('data/paper_plans.json'));print({d:(len(x['movers']),x['stretched'],x['extra'],x['nifty_close']) for d,x in p.items()})"
+          cp data/intraday_paper.csv /tmp/a; WL_FORCE=1 python build_intraday.py | tail -1 | cut -c1-80; diff /tmp/a data/intraday_paper.csv && echo SAME
+          python brief_calc.py data/brief.json --today 2027-01-04 --balance 30000 | grep -A26 "INTRADAY LIST"
