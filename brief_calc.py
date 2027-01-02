@@ -179,6 +179,8 @@ def intraday():
     say = lambda k: f"{q[k]['trades']} trades" + (f", {q[k]['won']}% won, average {q[k]['avg_net']:+}% after 0.12% charges" if q[k]["trades"] else "")
     print(f"TRAP short on list names, PAPER: {say('TRAP')} | on other F&O names: {say('TRAP-OTHER')}")
     print(f"WASHOUT buy, PAPER, {'ON today' if IL['washout_on'] else 'off today (the average stock did not fall 1% yesterday)'}: {say('WASHOUT')}")
+    if "EXTRA" in q:
+        print(f"Other PAPER scores: extra day shorts {say('EXTRA')} | S {say('S')} | S2 {say('S2')} | reclaim buy (first 15 names) {say('RECLAIM')}")
     pos = a.balance / 100 / .023
     print(f"TRAP size: 1% risk with its usual 2.3% stop = Rs {pos:,.0f} position, charges about 0.28% (Rs {pos * .0028:,.0f}). Rs 40,000 on margin: charges about 0.16% (Rs 64), a stop costs about Rs 920 = {92000 / a.balance:.0f}% of the balance")
 
