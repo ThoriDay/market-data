@@ -1,0 +1,16 @@
+name: Study - paper scores 1 Jan (read-only)
+on:
+  push:
+    branches: [study-paper-1jan]
+permissions:
+  contents: read
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q yfinance pandas requests
+      - run: python study/check.py
