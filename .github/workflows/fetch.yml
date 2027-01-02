@@ -14,6 +14,7 @@ on:
     - cron: "3 2 * * 1-5"    # 07:33 IST (last morning try)
     - cron: "19 4 * * 1-5"   # 09:49 IST (opening range for the 9:50 check-in)
     - cron: "23 10 * * 1-5"  # 15:53 IST (full-day candles for the replay)
+    - cron: "47 2 * * 6"     # Saturday 08:17 IST (scores Friday's paper trades; the full candles come after midnight)
   workflow_dispatch: {}      # "Run workflow" button, and the API call cron-job.org makes
   repository_dispatch:
     types: [fetch]
