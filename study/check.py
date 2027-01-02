@@ -31,3 +31,7 @@ print('have',len(D),'with',T,sum(T in x for x in D.values()))
 for s in S10: 
     q=D[s][T];c=B['stocks'][s]['close'];g=(q[0][1]/c-1)*100
     print('OPEN',s,'official',c,'open',q[0][1],'gap%.2f'%g,'vs nifty(-0.41) %+.2f'%(g+.41),'| vs last trades %+.2f'%((q[0][1]/D[s]['2026-12-31'][-1][4]-1)*100+.21),'15:10',q[70][4])
+q=one('CUPID')[1][T];pv=vol=0
+for k,o,h,l,c,v in q:
+    pv+=(h+l+c)/3*v;vol+=v
+    print('CUP %02d:%02d'%divmod(555+(k+1)*5,60),o,h,l,c,'vwap%.1f'%(pv/vol))
